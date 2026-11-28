@@ -218,8 +218,20 @@ if [ "${XLA_SHADER_CACHE:-1}" = "1" ]; then
 else
     export MESA_SHADER_CACHE_DISABLE=true
 fi
-export MESA_SHADER_CACHE_MAX_SIZE=512MB
-export MESA_SHADER_CACHE_DIR="$HOME/.cache"
+# One cache per driver, 2 GB each. Mesa keys entries by the driver build, so a shared directory held every driver
+# ever used: switching drivers started cold anyway, and the other drivers' entries filled the cap (FFXIV alone
+# filled 512 MB) so the active driver's pipelines were evicted and recompiled as stutter. The bundled driver uses
+# "bundled"; GraphicsDrivers.Remove deletes an imported driver's cache with it.
+export MESA_SHADER_CACHE_MAX_SIZE=2G
+if [ "$DRIVER_DIR" = "$ROOT/usr/lib/turnip" ]; then
+    SHADER_CACHE_ID=bundled
+else
+    SHADER_CACHE_ID="${DRIVER_DIR##*/}"
+fi
+export MESA_SHADER_CACHE_DIR="$HOME/.cache/mesa/$SHADER_CACHE_ID"
+mkdir -p "$MESA_SHADER_CACHE_DIR"  # Mesa only creates the last path component itself
+# The old shared cache (before per-driver caches): mixed drivers, rebuilt per driver on first use.
+[ -d "$HOME/.cache/mesa_shader_cache" ] && rm -rf "$HOME/.cache/mesa_shader_cache"
 
 # FEXCore presets, same variables as GameNative's FEXCorePresetManager. Its FFXIV container runs
 # INTERMEDIATE; FEX's own defaults are closer to COMPATIBILITY, which costs CPU (and heat).

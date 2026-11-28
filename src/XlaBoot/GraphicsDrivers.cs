@@ -143,6 +143,10 @@ public static class GraphicsDrivers
         if (driver.IsBundled)
             return;
         Directory.Delete(driver.Directory, true);
+        // Its shader cache (run-wine.sh keeps one per driver directory name) is useless without it.
+        var cache = Path.Combine(AppHost.FilesDir, ".cache", "mesa", Path.GetFileName(driver.Directory));
+        if (Directory.Exists(cache))
+            Directory.Delete(cache, true);
         if (AppHost.Get(SelectedKey, "") == driver.Directory)
             AppHost.Set(SelectedKey, "");
     }
