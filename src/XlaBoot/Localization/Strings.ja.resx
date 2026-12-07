@@ -1000,4 +1000,7 @@
   <data name="Logs_CopyFailed" xml:space="preserve">
     <value>コピーできませんでした: {0}</value>
   </data>
+  <data name="Settings_OverheatWarning" xml:space="preserve">
+    <value>警告：この設定はスマホを確実に過熱させます。800pと30 FPSを使ってください</value>
+  </data>
 </root>

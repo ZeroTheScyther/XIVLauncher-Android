@@ -1000,4 +1000,7 @@
   <data name="Logs_CopyFailed" xml:space="preserve">
     <value>Kopieren nicht möglich: {0}</value>
   </data>
+  <data name="Settings_OverheatWarning" xml:space="preserve">
+    <value>WARNUNG: Diese Einstellungen WERDEN dein Handy GRILLEN. Bitte nutze 800p und 30 FPS</value>
+  </data>
 </root>

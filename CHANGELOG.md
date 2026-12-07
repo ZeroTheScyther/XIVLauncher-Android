@@ -72,3 +72,11 @@
 - Fixed the game sometimes freezing while Dalamud loads and then closing with "game exited early".
 - Swiping the app away during a game now closes the game. It kept running in the background after the stay-connected change.
 - The first start after updating downloads a runtime update (about 130 MB). Settings made inside Wine are reset by it.
+
+## 0.3.5-alpha
+
+- Added 1920x1080 and 1920x1200 resolutions and a 120 FPS cap for people that really wanna destroy their devices.
+- Picking any of these shows a warning in Settings. They run hot, so 1280x800 at 30 fps is still the recommended setup.
+- Import plugin configs now finds the pluginConfigs folder anywhere in the zip, so a zip of the whole XIVLauncher folder or a backup works too.
+- Each graphics driver now keeps its own shader cache, up to 2 GB, so switching drivers no longer causes stutter (by K1r0h).
+- The first start after updating rebuilds the shader cache and can sit on the splash screen for a few minutes. If Android says the app isn't responding, tap Wait.

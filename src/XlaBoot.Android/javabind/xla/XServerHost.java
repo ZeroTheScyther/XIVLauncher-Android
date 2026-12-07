@@ -52,8 +52,6 @@ public final class XServerHost {
     private static final String EXIT_GAME_SUMMARY = "exit-game";
     /** Set when the app is swiped out of recents mid-game (endSessionOnTaskRemoved). */
     private static final String TASK_REMOVED_SUMMARY = "task-removed";
-    /** GameNative's DEFAULT_FPS_LIMITER_TARGET_HZ. */
-    private static final int DISPLAY_FPS_LIMIT = 60;
     /**
      * Pointer capture only sticks once the window actually holds focus; GameNative posts its
      * requestPointerCapture behind the same delay for the same reason.
@@ -131,12 +129,14 @@ public final class XServerHost {
         XServerRenderer renderer = rendererView.getRenderer();
         xServer.setRenderer(renderer);
 
-        // GameNative's default frame limiter (XServerScreen.applyFpsLimiterToEngines, 60): the Vulkan renderer
+        settings = new XlaSettings(context);
+        // GameNative's frame limiter (XServerScreen.applyFpsLimiterToEngines): the Vulkan renderer
         // hints SurfaceControl so the 120 Hz panel can drop to the game's rate, and PresentExtension paces
         // idle notifies on vsync. Without it the display composes at 120 Hz for a 30 fps game.
-        if (rendererView instanceof XServerView) ((XServerView) rendererView).setFrameRateLimit(DISPLAY_FPS_LIMIT);
+        int displayLimit = settings.getDisplayFpsLimit();
+        if (rendererView instanceof XServerView) ((XServerView) rendererView).setFrameRateLimit(displayLimit);
         PresentExtension present = xServer.getExtension(PresentExtension.MAJOR_OPCODE);
-        if (present != null) present.setFrameRateLimit(DISPLAY_FPS_LIMIT);
+        if (present != null) present.setFrameRateLimit(displayLimit);
 
         view = (View) rendererView;
         touchHandler = new XTouchHandler(xServer, width, height);
@@ -161,7 +161,6 @@ public final class XServerHost {
         }
 
         vulkanRenderer = renderer instanceof VulkanRenderer ? (VulkanRenderer) renderer : null;
-        settings = new XlaSettings(context);
         UiText.init(context);
         applyDisplaySettings();
         hud = new PerfHud(context);

@@ -1000,4 +1000,7 @@
   <data name="Logs_CopyFailed" xml:space="preserve">
     <value>Could not copy: {0}</value>
   </data>
+  <data name="Settings_OverheatWarning" xml:space="preserve">
+    <value>WARNING: These settings WILL COOK your phone. Please use 800p and 30 FPS</value>
+  </data>
 </root>

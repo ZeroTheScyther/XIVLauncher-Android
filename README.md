@@ -81,9 +81,15 @@ Repository layout:
 | `runtime` | `run-wine.sh` launch script and in-prefix helpers shipped with the app |
 | `scripts` | Build, native build and runtime bundling scripts |
 
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request.
+
 ## Support
 
-If this project helps you, you can [buy me a coffee](https://ko-fi.com/zerothescyther).
+Like what I do? Buy me a coffee!
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/G2G2FH11R)
 
 ## Licence
 

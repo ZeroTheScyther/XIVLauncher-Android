@@ -1000,4 +1000,7 @@
   <data name="Logs_CopyFailed" xml:space="preserve">
     <value>Copie impossible : {0}</value>
   </data>
+  <data name="Settings_OverheatWarning" xml:space="preserve">
+    <value>ATTENTION : Ces réglages VONT FAIRE CUIRE votre téléphone. Utilisez 800p et 30 FPS</value>
+  </data>
 </root>

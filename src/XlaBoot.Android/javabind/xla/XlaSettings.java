@@ -47,10 +47,11 @@ final class XlaSettings {
     static final String DEFAULT_GAME_PATH = "/storage/emulated/0/Emulation/windows/import/FFXIV";
     private static final String DEFAULT_RESOLUTION = "1280x720";
     /**
-     * The launcher's fps_cap_hz values, default first: 60 on screen is the ceiling, 30 the stable target, 40 the
-     * middle for 120 Hz panels (an even divisor there, so frames stay evenly paced).
+     * The launcher's fps_cap_hz values, default first: 30 is the stable target, 40 the
+     * middle for 120 Hz panels (an even divisor there, so frames stay evenly paced). 120 is there on request;
+     * the launcher warns against it.
      */
-    private static final String[] FPS_CAPS = {"30", "40", "60"};
+    private static final String[] FPS_CAPS = {"30", "40", "60", "120"};
     private static final String DEFAULT_FEX_PRESET = "INTERMEDIATE";
 
     private final SharedPreferences prefs;
@@ -92,6 +93,9 @@ final class XlaSettings {
     void setKeyboardAutoOpen(boolean autoOpen) {
         prefs.edit().putBoolean("keyboard_auto_open", autoOpen).apply();
     }
+
+    /** On-screen frame limit: 60, raised only when the 120 cap is picked. */
+    int getDisplayFpsLimit() { return "120".equals(choice("fps_cap_hz", FPS_CAPS)) ? 120 : 60; }
 
     String getUpscaler() { return choice("upscaler", UPSCALERS); }
 

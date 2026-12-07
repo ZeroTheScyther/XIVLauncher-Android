@@ -12,7 +12,7 @@ namespace XlaBoot;
 ///
 /// Dalamud keeps plugin settings next to its config file: files/xlroaming/pluginConfigs, one &lt;Plugin&gt;.json
 /// and/or a &lt;Plugin&gt; folder per plugin. The zip may hold that folder's contents at its root, or the folder
-/// itself (what zipping "pluginConfigs" on a PC gives). Existing files are overwritten; nothing else is removed.
+/// itself at any depth (zipping "pluginConfigs", the whole XIVLauncher folder, or a backup of it). Existing files are overwritten; nothing else is removed.
 /// Only call this while the game is not running: Dalamud writes these files back as plugins save.
 /// </summary>
 public static class PluginConfigs
@@ -35,12 +35,22 @@ public static class PluginConfigs
             .Where(e => e.Path.Length > 0)
             .ToList();
 
-        // A wrapping pluginConfigs/ folder is stripped; anything else is taken as the folder's contents.
-        var tops = entries.Select(e => e.Path.Split('/')[0]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (tops.Count == 1 && tops[0].Equals(FolderName, StringComparison.OrdinalIgnoreCase)
-            && entries.All(e => e.Path.Contains('/')))
+        // A pluginConfigs/ folder anywhere in the zip is the one to import, the shallowest if there are several: the
+        // zip may hold the whole XIVLauncher folder, or a backup with dalamudConfig.json beside it. Without one, the
+        // zip's root is taken as the folder's contents.
+        var prefix = entries
+            .Select(e => e.Path.Split('/'))
+            .Select(parts => Array.FindIndex(parts, 0, parts.Length - 1,
+                p => p.Equals(FolderName, StringComparison.OrdinalIgnoreCase)) is var i and >= 0
+                ? string.Join('/', parts[..(i + 1)]) + "/"
+                : null)
+            .Where(p => p != null)
+            .OrderBy(p => p!.Count(c => c == '/'))
+            .FirstOrDefault();
+        if (prefix != null)
             entries = entries
-                .Select(e => (e.Entry, Path: e.Path[(e.Path.IndexOf('/') + 1)..]))
+                .Where(e => e.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Select(e => (e.Entry, Path: e.Path[prefix.Length..]))
                 .Where(e => e.Path.Length > 0)
                 .ToList();
 

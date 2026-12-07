@@ -20,6 +20,15 @@ public sealed class SettingsHeader : SettingsItem
     public SettingsHeader(string title) => Title = title;
 }
 
+/// <summary>A line of red text between rows, shown only while <see cref="IsShown"/> holds.</summary>
+public sealed partial class SettingsNotice : SettingsItem
+{
+    [ObservableProperty]
+    private bool _isShown;
+
+    public SettingsNotice(string text) => Title = text;
+}
+
 /// <summary>
 /// A tappable row: a title, the current value on the right, and one line under it saying what the
 /// setting is for. Tapping runs <see cref="Tap"/>: flipping an on/off value, opening the row's options

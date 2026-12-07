@@ -220,14 +220,15 @@ else
 fi
 # One cache per driver, 2 GB each. Mesa keys entries by the driver build, so a shared directory held every driver
 # ever used: switching drivers started cold anyway, and the other drivers' entries filled the cap (FFXIV alone
-# filled 512 MB) so the active driver's pipelines were evicted and recompiled as stutter. The bundled driver uses
-# "bundled"; GraphicsDrivers.Remove deletes an imported driver's cache with it.
+# filled 512 MB) so the active driver's pipelines were evicted and recompiled as stutter. The default bundled driver
+# uses "bundled"; imported ones sit under "drivers/" so a name can't clash with a bundled one. GraphicsDrivers.Remove
+# deletes an imported driver's cache with it.
 export MESA_SHADER_CACHE_MAX_SIZE=2G
-if [ "$DRIVER_DIR" = "$ROOT/usr/lib/turnip" ]; then
-    SHADER_CACHE_ID=bundled
-else
-    SHADER_CACHE_ID="${DRIVER_DIR##*/}"
-fi
+case "$DRIVER_DIR" in
+    "$ROOT/usr/lib/turnip") SHADER_CACHE_ID=bundled ;;
+    "$ROOT"/*) SHADER_CACHE_ID="${DRIVER_DIR##*/}" ;;
+    *) SHADER_CACHE_ID="drivers/${DRIVER_DIR##*/}" ;;
+esac
 export MESA_SHADER_CACHE_DIR="$HOME/.cache/mesa/$SHADER_CACHE_ID"
 mkdir -p "$MESA_SHADER_CACHE_DIR"  # Mesa only creates the last path component itself
 # The old shared cache (before per-driver caches): mixed drivers, rebuilt per driver on first use.

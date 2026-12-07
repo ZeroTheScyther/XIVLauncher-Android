@@ -292,13 +292,20 @@ public partial class SettingsViewModel : ViewModelBase
         }
 
         Rows.Add(new SettingsHeader(Strings.Settings_HeaderOutput));
+        // 1080p, 1200p and 120 fps were asked for; the phone can't hold them, so picking one shows the warning.
+        var overheat = new SettingsNotice(Strings.Settings_OverheatWarning);
+        void CheckOverheat() => overheat.IsShown =
+            AppHost.Get("resolution", "1280x720") is "1920x1080" or "1920x1200" || AppHost.Get("fps_cap_hz", "30") == "120";
+        CheckOverheat();
+        Rows.Add(overheat);
         Rows.Add(Choice("resolution", Strings.Settings_Resolution,
-            new[] { "1280x720", "1560x720", "1170x540", "960x540", "1280x800", "1152x720", "864x540" },
+            new[] { "1280x720", "1560x720", "1170x540", "960x540", "1280x800", "1152x720", "864x540",
+                "1920x1080", "1920x1200" },
             new[] { "1280x720", "1560x720 (19.5:9)", "1170x540 (19.5:9)", "960x540",
-                "1280x800 (16:10)", "1152x720 (16:10)", "864x540 (16:10)" },
-            Strings.Settings_ResolutionDetail));
+                "1280x800 (16:10)", "1152x720 (16:10)", "864x540 (16:10)", "1920x1080", "1920x1200 (16:10)" },
+            Strings.Settings_ResolutionDetail, CheckOverheat));
         Rows.Add(Choice("fps_cap_hz", Strings.Settings_FpsCap,
-            new[] { "30", "40", "60" }, new[] { "30 fps", "40 fps", "60 fps" }, ""));
+            new[] { "30", "40", "60", "120" }, new[] { "30 fps", "40 fps", "60 fps", "120 fps" }, "", CheckOverheat));
         Rows.Add(Choice("renderer", Strings.Settings_Renderer,
             new[] { "VULKAN", "GL" }, new[] { "Vulkan", Strings.Settings_OpenGlFallback },
             Strings.Settings_RendererDetail));
@@ -583,7 +590,8 @@ public partial class SettingsViewModel : ViewModelBase
     /// One setting, with the value and its explanation shown in place. An on/off pair flips with a tap;
     /// anything else is a dropdown.
     /// </summary>
-    private SettingsRow Choice(string key, string title, string[] options, string[] labels, string detail)
+    private SettingsRow Choice(string key, string title, string[] options, string[] labels, string detail,
+        Action? changed = null)
     {
         SettingsRow row;
         if (options == OnOff || options == OffOn)
@@ -596,7 +604,11 @@ public partial class SettingsViewModel : ViewModelBase
         else
         {
             row = Dropdown(title, labels, () => Array.IndexOf(options, AppHost.Get(key, options[0])),
-                index => AppHost.Set(key, options[index]));
+                index =>
+                {
+                    AppHost.Set(key, options[index]);
+                    changed?.Invoke();
+                });
         }
         row.Detail = detail;
         return row;

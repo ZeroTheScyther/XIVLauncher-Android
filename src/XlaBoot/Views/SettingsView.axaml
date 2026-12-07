@@ -82,6 +82,11 @@
               <TextBlock Classes="section" Text="{Binding Title}"/>
             </DataTemplate>
 
+            <DataTemplate DataType="vm:SettingsNotice">
+              <TextBlock Text="{Binding Title}" IsVisible="{Binding IsShown}" Foreground="{StaticResource XlaDangerBrush}"
+                         FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="4,0,4,10"/>
+            </DataTemplate>
+
             <DataTemplate DataType="vm:SettingsRow">
               <Button Classes="card" Classes.warning="{Binding IsWarning}" Command="{Binding Tap}"
                       IsEnabled="{Binding IsAvailable}" Margin="0,0,0,10">
