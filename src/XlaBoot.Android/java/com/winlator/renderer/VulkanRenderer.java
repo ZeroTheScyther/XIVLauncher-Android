@@ -52,8 +52,8 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     private boolean fullscreen = false;
     private float magnifierZoom = 1.0f;
     private boolean screenOffsetYRelativeToCursor = false;
-    public int surfaceWidth;
-    public int surfaceHeight;
+    public volatile int surfaceWidth;
+    public volatile int surfaceHeight;
     private String[] unviewableWMClasses = null;
     private String forceFullscreenWMClass = null;
     private boolean cursorVisible = false;
@@ -215,6 +215,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
                         nativeHandle = 0;
                         xrTargetAhbPtr = 0;
                     } else {
+                        syncSurfaceSizeLocked();
                         enableXrTargetLocked();
                         initComplete = true;
                         xServerView.queueEvent(this::updateScene);
@@ -271,6 +272,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
             }
             synchronized (lock) {
                 if (nativeHandle != 0) {
+                    syncSurfaceSizeLocked();
                     nativeSetVerboseLog(nativeHandle, true);
                     nativeDumpRendererInfo(nativeHandle);
                     enableXrTargetLocked();
@@ -279,6 +281,18 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
             initComplete = true;
             xServerView.queueEvent(this::updateScene);
         });
+    }
+
+    /**
+     * Init runs off the UI thread, so a surfaceChanged that lands before nativeHandle exists is skipped. Launching
+     * in portrait hits this every time: the surface starts portrait, the activity turns to landscape while the
+     * renderer is still starting, and the swapchain stays at the portrait size and is stretched (blurry).
+     * Hand the latest size over once the handle is live. Caller holds the lock.
+     */
+    private void syncSurfaceSizeLocked() {
+        if (nativeHandle == 0 || surfaceWidth <= 0 || surfaceHeight <= 0) return;
+        nativeResize(nativeHandle, surfaceWidth, surfaceHeight);
+        updateTransform();
     }
 
     public void onSurfaceChanged(int width, int height) {

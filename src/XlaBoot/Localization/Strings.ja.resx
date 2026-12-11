@@ -37,6 +37,12 @@
   <data name="Login_FreeTrial" xml:space="preserve">
     <value>フリートライアルのアカウント</value>
   </data>
+  <data name="Login_AddAccount" xml:space="preserve">
+    <value>アカウントを追加</value>
+  </data>
+  <data name="Login_NewAccount" xml:space="preserve">
+    <value>新しいアカウント</value>
+  </data>
   <data name="Login_Remember" xml:space="preserve">
     <value>ログイン情報を保存</value>
   </data>

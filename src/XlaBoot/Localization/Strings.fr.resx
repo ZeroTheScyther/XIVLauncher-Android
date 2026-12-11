@@ -37,6 +37,12 @@
   <data name="Login_FreeTrial" xml:space="preserve">
     <value>Compte d'essai gratuit</value>
   </data>
+  <data name="Login_AddAccount" xml:space="preserve">
+    <value>Ajouter un compte</value>
+  </data>
+  <data name="Login_NewAccount" xml:space="preserve">
+    <value>Nouveau compte</value>
+  </data>
   <data name="Login_Remember" xml:space="preserve">
     <value>Mémoriser la connexion</value>
   </data>

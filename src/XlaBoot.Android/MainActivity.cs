@@ -70,6 +70,7 @@ public class MainActivity : AvaloniaMainActivity<App>
         XlaBoot.ViewModels.MainViewModel.ShowXServer = ShowXServer;
         XlaBoot.ViewModels.MainViewModel.LoadCredentials = LoadCredentials;
         XlaBoot.ViewModels.MainViewModel.SaveCredentials = SaveCredentials;
+        XlaBoot.ViewModels.MainViewModel.ForgetCredentials = ForgetCredentials;
         XlaBoot.ViewModels.MainViewModel.LoadLosslessSteam = LoadLosslessSteam;
         XlaBoot.ViewModels.MainViewModel.SaveLosslessSteam = SaveLosslessSteam;
 #if DEBUG
@@ -663,7 +664,9 @@ public class MainActivity : AvaloniaMainActivity<App>
 
     private const string CredentialKeyAlias = "xla_login";
 
-    private string CredentialsPath => System.IO.Path.Combine(FilesDir!.AbsolutePath, "login.json");
+    // Every saved account, most recently used first. login.json is the single login older builds kept.
+    private string AccountsPath => System.IO.Path.Combine(FilesDir!.AbsolutePath, "logins.json");
+    private string LegacyCredentialsPath => System.IO.Path.Combine(FilesDir!.AbsolutePath, "login.json");
 
     private sealed class StoredLogin
     {
@@ -677,6 +680,9 @@ public class MainActivity : AvaloniaMainActivity<App>
         // password's, so a login saved before Steam support still loads.
         public bool IsSteam { get; set; }
         public string? SteamAccount { get; set; }
+
+        // Null in logins saved before the free trial box was per account.
+        public bool? IsFreeTrial { get; set; }
         public string? SteamIv { get; set; }
         public string? SteamSecrets { get; set; }
     }
@@ -705,48 +711,81 @@ public class MainActivity : AvaloniaMainActivity<App>
         return generator.GenerateKey()!;
     }
 
-    private XlaBoot.ViewModels.SavedLogin? LoadCredentials()
+    private System.Collections.Generic.List<StoredLogin> ReadStoredLogins()
     {
+        if (System.IO.File.Exists(AccountsPath))
+            return System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.List<StoredLogin>>(
+                       System.IO.File.ReadAllText(AccountsPath)) ?? new();
+
+        if (!System.IO.File.Exists(LegacyCredentialsPath))
+            return new();
+
+        var single = System.Text.Json.JsonSerializer.Deserialize<StoredLogin>(System.IO.File.ReadAllText(LegacyCredentialsPath));
+        var list = single == null ? new System.Collections.Generic.List<StoredLogin>() : new() { single };
+        WriteStoredLogins(list);
+        System.IO.File.Delete(LegacyCredentialsPath);
+        return list;
+    }
+
+    private void WriteStoredLogins(System.Collections.Generic.List<StoredLogin> list)
+    {
+        if (list.Count == 0)
+            System.IO.File.Delete(AccountsPath);
+        else
+            System.IO.File.WriteAllText(AccountsPath, System.Text.Json.JsonSerializer.Serialize(list));
+    }
+
+    private System.Collections.Generic.IReadOnlyList<XlaBoot.ViewModels.SavedLogin> LoadCredentials()
+    {
+        var result = new System.Collections.Generic.List<XlaBoot.ViewModels.SavedLogin>();
+        System.Collections.Generic.List<StoredLogin> stored;
         try
         {
-            if (!System.IO.File.Exists(CredentialsPath))
-                return null;
-
-            var stored = System.Text.Json.JsonSerializer.Deserialize<StoredLogin>(System.IO.File.ReadAllText(CredentialsPath));
-            if (stored == null)
-                return null;
-
-            var steam = DecryptSteamSecrets(stored);
-            var password = "";
-            if (stored.Iv != null && stored.Password != null)
-                password = System.Text.Encoding.UTF8.GetString(Decrypt(stored.Iv, stored.Password));
-
-            return new(stored.User, password, stored.UseOtp,
-                stored.IsSteam, stored.SteamAccount, steam?.RefreshToken, steam?.GuardData);
+            stored = ReadStoredLogins();
         }
         catch (System.Exception)
         {
-            // A key reset (e.g. after an uninstall) makes the old ciphertext undecryptable; start clean.
-            try { System.IO.File.Delete(CredentialsPath); } catch { /* nothing to clean up */ }
-            return null;
+            try { System.IO.File.Delete(AccountsPath); } catch { /* nothing to clean up */ }
+            try { System.IO.File.Delete(LegacyCredentialsPath); } catch { /* nothing to clean up */ }
+            return result;
         }
+
+        var readable = new System.Collections.Generic.List<StoredLogin>();
+        foreach (var entry in stored)
+        {
+            try
+            {
+                var steam = DecryptSteamSecrets(entry);
+                var password = "";
+                if (entry.Iv != null && entry.Password != null)
+                    password = System.Text.Encoding.UTF8.GetString(Decrypt(entry.Iv, entry.Password));
+
+                result.Add(new(entry.User, password, entry.UseOtp,
+                    entry.IsSteam, entry.SteamAccount, steam?.RefreshToken, steam?.GuardData, entry.IsFreeTrial));
+                readable.Add(entry);
+            }
+            catch (System.Exception)
+            {
+                // A key reset (e.g. after an uninstall) makes the old ciphertext undecryptable; drop that entry.
+            }
+        }
+
+        if (readable.Count != stored.Count)
+            try { WriteStoredLogins(readable); } catch { /* retried on the next save */ }
+
+        return result;
     }
 
-    /// <summary>null forgets everything; an empty password keeps only the username and OTP setting.</summary>
-    private void SaveCredentials(XlaBoot.ViewModels.SavedLogin? login)
+    /// <summary>Adds or replaces that account and moves it to the top. An empty password keeps only the username and OTP setting.</summary>
+    private void SaveCredentials(XlaBoot.ViewModels.SavedLogin login)
     {
-        if (login == null)
-        {
-            System.IO.File.Delete(CredentialsPath);
-            return;
-        }
-
         var stored = new StoredLogin
         {
             User = login.User,
             UseOtp = login.UseOtp,
             IsSteam = login.IsSteam,
             SteamAccount = login.SteamAccount,
+            IsFreeTrial = login.IsFreeTrial,
         };
 
         if (!string.IsNullOrEmpty(login.Password))
@@ -762,7 +801,23 @@ public class MainActivity : AvaloniaMainActivity<App>
             (stored.SteamIv, stored.SteamSecrets) = Encrypt(System.Text.Encoding.UTF8.GetBytes(secrets));
         }
 
-        System.IO.File.WriteAllText(CredentialsPath, System.Text.Json.JsonSerializer.Serialize(stored));
+        System.Collections.Generic.List<StoredLogin> list;
+        try { list = ReadStoredLogins(); }
+        catch (System.Exception) { list = new(); }
+
+        list.RemoveAll(s => XlaBoot.ViewModels.MainViewModel.IsSameUser(s.User, login.User));
+        list.Insert(0, stored);
+        WriteStoredLogins(list);
+    }
+
+    private void ForgetCredentials(string user)
+    {
+        System.Collections.Generic.List<StoredLogin> list;
+        try { list = ReadStoredLogins(); }
+        catch (System.Exception) { list = new(); }
+
+        list.RemoveAll(s => XlaBoot.ViewModels.MainViewModel.IsSameUser(s.User, user));
+        WriteStoredLogins(list);
     }
 
     private static (string Iv, string Payload) Encrypt(byte[] plain)

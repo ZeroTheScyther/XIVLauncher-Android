@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Net.Http;
 using SteamKit2;
 using SteamKit2.Authentication;
 using XlaBoot.Localization;
@@ -32,14 +33,20 @@ public sealed class SteamSession : IDisposable
     private static readonly TimeSpan ConnectTokenTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// TCP only. Steam's own server list is mostly WebSocket, but .NET for Android cannot open one:
-    /// ClientWebSocket fails immediately against every Steam server, on every port including 443, while
-    /// the plain TCP transport connects and completes the encryption handshake first try. Measured on
-    /// the device, not assumed. Leaving the default (All) makes a sign-in depend on which kind of server
-    /// the list happens to offer first.
+    /// WebSocket, with TCP still allowed. Since December 2026 Steam's directory lists no TCP servers, so a
+    /// TCP-only client fails every attempt instantly.
+    ///
+    /// SteamKit's WebSocket transport passes the HttpClient from this factory to ClientWebSocket. A plain
+    /// <c>new HttpClient()</c> on Android is backed by AndroidMessageHandler, which cannot do a WebSocket
+    /// upgrade ("Unable to connect to the remote server" within milliseconds, every server and port).
+    /// SocketsHttpHandler can, so the CM connection gets one. Web API and CDN calls keep the default.
     /// </summary>
     internal static readonly SteamConfiguration Configuration =
-        SteamConfiguration.Create(builder => builder.WithProtocolTypes(ProtocolTypes.Tcp));
+        SteamConfiguration.Create(builder => builder
+            .WithProtocolTypes(ProtocolTypes.WebSocket | ProtocolTypes.Tcp)
+            .WithHttpClientFactory(purpose => purpose == HttpClientPurpose.CMWebSocket
+                ? new HttpClient(new SocketsHttpHandler())
+                : new HttpClient()));
 
     private readonly SteamClient _client = new(Configuration);
     private readonly CallbackManager _manager;

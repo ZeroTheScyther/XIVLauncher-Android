@@ -37,6 +37,12 @@
   <data name="Login_FreeTrial" xml:space="preserve">
     <value>Free trial account</value>
   </data>
+  <data name="Login_AddAccount" xml:space="preserve">
+    <value>Add account</value>
+  </data>
+  <data name="Login_NewAccount" xml:space="preserve">
+    <value>New account</value>
+  </data>
   <data name="Login_Remember" xml:space="preserve">
     <value>Remember login</value>
   </data>

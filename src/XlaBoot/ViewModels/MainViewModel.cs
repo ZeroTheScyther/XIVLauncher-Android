@@ -27,6 +27,7 @@ namespace XlaBoot.ViewModels;
 /// </summary>
 /// <param name="SteamRefreshToken">A full Steam account credential. Stored encrypted, like the password.</param>
 /// <param name="SteamGuardData">Steam Guard machine token, so a later sign-in can skip the code.</param>
+/// <param name="IsFreeTrial">Null for a login saved before this was per account; see MainViewModel.FillForm.</param>
 public sealed record SavedLogin(
     string User,
     string Password,
@@ -34,7 +35,8 @@ public sealed record SavedLogin(
     bool IsSteam = false,
     string? SteamAccount = null,
     string? SteamRefreshToken = null,
-    string? SteamGuardData = null);
+    string? SteamGuardData = null,
+    bool? IsFreeTrial = null);
 
 public partial class MainViewModel : ViewModelBase
 {
@@ -160,11 +162,14 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     public static bool SafeModeNextLaunch;
 
-    /// <summary>Set by MainActivity: returns the saved login or null.</summary>
-    public static Func<SavedLogin?>? LoadCredentials;
+    /// <summary>Set by MainActivity: the saved logins, most recently used first.</summary>
+    public static Func<IReadOnlyList<SavedLogin>>? LoadCredentials;
 
-    /// <summary>Set by MainActivity: stores the login; null forgets it.</summary>
-    public static Action<SavedLogin?>? SaveCredentials;
+    /// <summary>Set by MainActivity: adds or replaces that account's login and makes it the most recent.</summary>
+    public static Action<SavedLogin>? SaveCredentials;
+
+    /// <summary>Set by MainActivity: forgets one account's saved login, by username.</summary>
+    public static Action<string>? ForgetCredentials;
 
     /// <summary>Set by MainActivity: the Steam sign-in kept for the Lossless Scaling download, or null.</summary>
     public static Func<Steam.SteamTokens?>? LoadLosslessSteam;
@@ -183,20 +188,9 @@ public partial class MainViewModel : ViewModelBase
         ProcessExits.Report();
         AppLog.Note($"Launcher started (version {AppHost.VersionName}, {AppHost.DeviceDescription.Replace("\n", "; ")})");
 
-        IsFreeTrial = AppHost.Get("free_trial", "OFF") == "ON";
-
         try
         {
-            if (LoadCredentials?.Invoke() is { } saved)
-            {
-                Username = saved.User;
-                Password = saved.Password;
-                UseOtp = saved.UseOtp;
-                IsSteamAccount = saved.IsSteam;
-                if (saved.SteamAccount != null && saved.SteamRefreshToken != null)
-                    _steamTokens = new Steam.SteamTokens(saved.SteamAccount, saved.SteamRefreshToken, saved.SteamGuardData);
-                OnPropertyChanged(nameof(SteamStatus));
-            }
+            LoadSavedAccounts();
         }
         catch (Exception ex)
         {
@@ -415,10 +409,7 @@ public partial class MainViewModel : ViewModelBase
             // Login() returned without throwing, so Square Enix accepted these credentials.
             try
             {
-                SaveCredentials?.Invoke(RememberLogin
-                    ? new SavedLogin(Username.Trim(), Password, UseOtp, IsSteamAccount,
-                        _steamTokens?.Account, _steamTokens?.RefreshToken, _steamTokens?.GuardData)
-                    : null);
+                RememberThisLogin();
             }
             catch (Exception ex)
             {

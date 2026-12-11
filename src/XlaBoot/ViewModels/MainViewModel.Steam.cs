@@ -75,9 +75,6 @@ public partial class MainViewModel : ISteamPrompts
     [RelayCommand]
     private void ToggleIsFreeTrial() => IsFreeTrial = !IsFreeTrial;
 
-    // Kept outside the saved login so it survives with or without "Remember login"; it describes the
-    // account, not the session.
-    partial void OnIsFreeTrialChanged(bool value) => AppHost.Set("free_trial", value ? "ON" : "OFF");
 
     /// <summary>Retail or Free Trial, which are separate apps on Steam and need separate tickets.</summary>
     private uint SteamAppId => IsFreeTrial ? Constants.STEAM_FT_APP_ID : Constants.STEAM_APP_ID;
