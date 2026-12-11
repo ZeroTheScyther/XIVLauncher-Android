@@ -84,6 +84,7 @@
 ## 0.3.6-alpha
 
 - Fixed Steam login failing with "Could not reach Steam". Steam changed which servers it offers and the app could no longer connect.
-- Fixed the game looking blurry when launched while holding the phone upright.
+- Attempted to fix the game looking blurry when launched while holding the phone upright.
 - You can now save several accounts and switch between them on the login page.
+- Removing the account from the saved list also removes the paired steam account.
 - Updated the mouse detection code.
