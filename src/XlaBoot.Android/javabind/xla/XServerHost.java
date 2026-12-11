@@ -87,7 +87,7 @@ public final class XServerHost {
     /** A mouse plugged in or unplugged mid-game: the cursor and the grab follow it without opening the menu. */
     private static final android.hardware.input.InputManager.InputDeviceListener mouseListener =
             new android.hardware.input.InputManager.InputDeviceListener() {
-                @Override public void onInputDeviceAdded(int deviceId) { onDevicesChanged(); }
+                @Override public void onInputDeviceAdded(int deviceId) { logInputDevice(deviceId); onDevicesChanged(); }
                 @Override public void onInputDeviceRemoved(int deviceId) { onDevicesChanged(); }
                 @Override public void onInputDeviceChanged(int deviceId) { onDevicesChanged(); }
             };
@@ -389,23 +389,54 @@ public final class XServerHost {
     }
 
     /**
-     * A real mouse or trackpad. Devices that also claim JOYSTICK/GAMEPAD are excluded: a DualShock 4
-     * reports SOURCE_MOUSE and SOURCE_TOUCHPAD on the very same device as its sticks (its touchpad),
-     * and capturing for that would hide the cursor whenever a pad is merely connected.
+     * A real mouse or trackpad. A DualShock 4 reports SOURCE_MOUSE and SOURCE_TOUCHPAD on the very same device
+     * as its sticks (its touchpad), and capturing for that would hide the cursor whenever a pad is merely
+     * connected, so a device with joystick STICKS is not a mouse. Only the sticks count: plenty of gaming
+     * mice and keyboard/mouse receivers also claim GAMEPAD or JOYSTICK for their extra buttons, and excluding
+     * those left them uncaptured, so the pointer stopped at the screen edge and the camera only turned ~180°.
      */
     private static boolean hasExternalMouse() {
         for (int id : InputDevice.getDeviceIds()) {
-            InputDevice device = InputDevice.getDevice(id);
-            if (device == null || device.isVirtual()) continue;
-            if (Build.VERSION.SDK_INT >= 29 && !device.isExternal()) continue;
-            boolean mouseLike = device.supportsSource(InputDevice.SOURCE_MOUSE)
-                    || device.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE)
-                    || device.supportsSource(InputDevice.SOURCE_TOUCHPAD);
-            boolean padLike = device.supportsSource(InputDevice.SOURCE_JOYSTICK)
-                    || device.supportsSource(InputDevice.SOURCE_GAMEPAD);
-            if (mouseLike && !padLike) return true;
+            if (isExternalMouse(InputDevice.getDevice(id))) return true;
         }
         return false;
+    }
+
+    private static boolean isExternalMouse(InputDevice device) {
+        if (device == null || device.isVirtual()) return false;
+        if (Build.VERSION.SDK_INT >= 29 && !device.isExternal()) return false;
+        boolean mouseLike = device.supportsSource(InputDevice.SOURCE_MOUSE)
+                || device.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE)
+                || device.supportsSource(InputDevice.SOURCE_TOUCHPAD);
+        return mouseLike && !hasSticks(device);
+    }
+
+    private static boolean hasSticks(InputDevice device) {
+        return device.getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_JOYSTICK) != null
+                || device.getMotionRange(MotionEvent.AXIS_Z, InputDevice.SOURCE_JOYSTICK) != null
+                || device.getMotionRange(MotionEvent.AXIS_RZ, InputDevice.SOURCE_JOYSTICK) != null;
+    }
+
+    /**
+     * One launcher.log line per external input device, so a player's log export shows what their mouse
+     * reports and whether it was taken as one. Mouse bugs are otherwise impossible to see from here.
+     */
+    private static void logInputDevice(int id) {
+        InputDevice device = InputDevice.getDevice(id);
+        if (device == null || device.isVirtual()) return;
+        if (Build.VERSION.SDK_INT >= 29 && !device.isExternal()) return;
+        String line = "Input device: " + device.getName()
+                + " (" + String.format("%04x:%04x", device.getVendorId(), device.getProductId()) + ")"
+                + " sources=0x" + Integer.toHexString(device.getSources())
+                + " sticks=" + hasSticks(device)
+                + " mouse=" + isExternalMouse(device);
+        Log.i(TAG, line);
+        try (java.io.FileWriter w = new java.io.FileWriter(new File(appContext.getFilesDir(), "launcher.log"), true)) {
+            w.write(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date())
+                    + " " + line + "\n");
+        } catch (java.io.IOException ignored) {
+            // A log that cannot be written must never stop the game.
+        }
     }
 
     /**
@@ -437,6 +468,7 @@ public final class XServerHost {
     /** Starts listening. rootPath is the guest root whose /tmp the Wine process will see. */
     public static void start(String rootPath) {
         MouseTrace.init(appContext.getFilesDir());
+        for (int id : InputDevice.getDeviceIds()) logInputDevice(id);
         new File(rootPath, "tmp").mkdirs();
 
         shmComponent = new SysVSharedMemoryComponent(

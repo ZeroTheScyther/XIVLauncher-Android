@@ -80,3 +80,10 @@
 - Import plugin configs now finds the pluginConfigs folder anywhere in the zip, so a zip of the whole XIVLauncher folder or a backup works too.
 - Each graphics driver now keeps its own shader cache, up to 2 GB, so switching drivers no longer causes stutter (by K1r0h).
 - The first start after updating rebuilds the shader cache and can sit on the splash screen for a few minutes. If Android says the app isn't responding, tap Wait.
+
+## 0.3.6-alpha
+
+- Fixed Steam login failing with "Could not reach Steam". Steam changed which servers it offers and the app could no longer connect.
+- Fixed the game looking blurry when launched while holding the phone upright.
+- You can now save several accounts and switch between them on the login page.
+- Updated the mouse detection code.
