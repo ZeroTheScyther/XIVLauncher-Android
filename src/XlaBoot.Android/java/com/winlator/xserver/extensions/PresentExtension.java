@@ -31,8 +31,8 @@ import com.winlator.xserver.events.PresentIdleNotify;
 import java.io.IOException;
 
 public class PresentExtension implements Extension {
-    /** xla: per-frame hook for the performance overlay's FPS counter. */
-    public interface PresentListener { void onPresent(int windowId); }
+    /** xla: per-frame hook for the performance overlay's FPS counter and the loading screen. */
+    public interface PresentListener { void onPresent(int windowId, Drawable frame); }
 
     public static volatile PresentListener presentListener;
 
@@ -319,7 +319,7 @@ public class PresentExtension implements Extension {
 
         // xla: one call per presented frame (the Vulkan path below bypasses WindowManager's content listeners).
         PresentListener listener = presentListener;
-        if (listener != null) listener.onPresent(windowId);
+        if (listener != null) listener.onPresent(windowId, pixmap.drawable);
 
         final XServerRenderer xr = client.xServer.getRenderer();
         final VulkanRenderer vr = (xr instanceof VulkanRenderer) ? (VulkanRenderer) xr : null;

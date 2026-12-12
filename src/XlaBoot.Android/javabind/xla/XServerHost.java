@@ -59,6 +59,7 @@ public final class XServerHost {
     private static final long CAPTURE_DELAY_MS = 100;
     /** WM_CLASS Wine gives the game's windows (the exe name). */
     private static final String GAME_WM_CLASS = "ffxiv_dx11.exe";
+    private static final String CRASH_HANDLER_WM_CLASS = "dalamudcrashhandler.exe";
     /** How often the game-exit watcher looks for the game window. */
     private static final long GAME_WATCH_MS = 1000;
 
@@ -75,7 +76,8 @@ public final class XServerHost {
     private static Activity activity;
     private static PerfHud hud;
     private static LoadingScreen loading;
-    private static long launchMillis;
+    private static volatile StartupWatch startup;
+    private static volatile boolean pointerUnpinned;
     private static GameMenu menu;
     private static GameKeyboard keyboard;
     private static XlaSettings settings;
@@ -166,23 +168,25 @@ public final class XServerHost {
         hud = new PerfHud(context);
         hud.setVisible(settings.isHudVisible());
         loading = new LoadingScreen(context);
-        launchMillis = android.os.SystemClock.uptimeMillis();
-        PresentExtension.presentListener = windowId -> {
+        startup = new StartupWatch(loading, context.getFilesDir(),
+                () -> windowMapped(CRASH_HANDLER_WM_CLASS));
+        pointerUnpinned = false;
+        PresentExtension.presentListener = (windowId, frame) -> {
             PerfHud h = hud;
             if (h != null) h.onPresent(windowId);
-            LoadingScreen l = loading;
-            if (l != null && !l.isDismissed() && isGameWindow(windowId)) {
-                Log.i(TAG, "game window up after " + (android.os.SystemClock.uptimeMillis() - launchMillis) + " ms");
-                l.dismiss();
-                // Until the X pointer moves inside the game window once, the Windows cursor stays pinned at (0,0)
-                // and ignores winhandler's relative moves, so the cursor sits unseen in the corner until the first
-                // tap. Doing the move half of that tap here (no click) unpins it.
-                View v = view;
-                if (v != null) v.post(() -> {
-                    XServer s = xServer;
-                    if (s != null) s.injectPointerMove(s.screenInfo.width / 2, s.screenInfo.height / 2);
-                });
-            }
+            StartupWatch w = startup;
+            if (w == null || (pointerUnpinned && w.isDone()) || !isGameWindow(windowId)) return;
+            w.onGameFrame(frame);
+            if (pointerUnpinned) return;
+            pointerUnpinned = true;
+            // Until the X pointer moves inside the game window once, the Windows cursor stays pinned at (0,0)
+            // and ignores winhandler's relative moves, so the cursor sits unseen in the corner until the first
+            // tap. Doing the move half of that tap here (no click) unpins it.
+            View v = view;
+            if (v != null) v.post(() -> {
+                XServer s = xServer;
+                if (s != null) s.injectPointerMove(s.screenInfo.width / 2, s.screenInfo.height / 2);
+            });
         };
 
         menu = new GameMenu(context, settings, new GameMenu.Actions() {
@@ -215,7 +219,7 @@ public final class XServerHost {
         int margin = PerfHud.dp(context, 8);
         hudParams.setMargins(margin, margin, margin, margin);
         root.addView(hud.getView(), hudParams);
-        // Over the game, pad and HUD until the first frame; under the menu, so Exit game stays reachable.
+        // Over the game, pad and HUD until the game has a picture; under the menu, so Exit game stays reachable.
         root.addView(loading, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         // Top of the screen, above everything but the menu: the IME covers the bottom, and the game window is
@@ -496,6 +500,7 @@ public final class XServerHost {
 
         if (hud != null) hud.start(new File(appContext.getFilesDir(), "perf.csv"));
         startGameWatcher();
+        if (startup != null) startup.start();
 
         Log.i(TAG, "listening on " + rootPath + UnixSocketConfig.XSERVER_PATH);
     }
@@ -513,6 +518,8 @@ public final class XServerHost {
             keyboard = null;
         }
         if (hud != null) hud.stop();
+        if (startup != null) startup.stop();
+        startup = null;
         loading = null;
         if (touchControls != null) touchControls.releaseAll();
         if (view != null && Build.VERSION.SDK_INT >= 26) view.releasePointerCapture();
@@ -676,7 +683,7 @@ public final class XServerHost {
                 try (com.winlator.xserver.XLock lock = server.lock(XServer.Lockable.WINDOW_MANAGER)) {
                     com.winlator.xserver.Window root = server.windowManager.rootWindow;
                     game = hasMappedWindow(root, GAME_WM_CLASS);
-                    crashHandler = hasMappedWindow(root, "dalamudcrashhandler.exe");
+                    crashHandler = hasMappedWindow(root, CRASH_HANDLER_WM_CLASS);
                 }
                 if (game) { seen = true; missing = 0; continue; }
                 if (!seen || crashHandler || ++missing < 3) continue;
@@ -688,6 +695,14 @@ public final class XServerHost {
         t.setDaemon(true);
         gameWatcher = t;
         t.start();
+    }
+
+    private static boolean windowMapped(String exe) {
+        XServer server = xServer;
+        if (server == null) return false;
+        try (com.winlator.xserver.XLock lock = server.lock(XServer.Lockable.WINDOW_MANAGER)) {
+            return hasMappedWindow(server.windowManager.rootWindow, exe);
+        }
     }
 
     /** True when a mapped window under parent has a WM_CLASS containing the given exe name. Hold the window lock. */

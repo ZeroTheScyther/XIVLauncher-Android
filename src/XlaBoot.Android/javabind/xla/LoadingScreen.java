@@ -10,20 +10,18 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.TextView;
 
 /**
- * Covers the X screen from launch until the game draws its first frame, so the Wine desktop, the injector's
- * console and the helper processes starting up are never on screen. XServerHost lifts it from the present
- * listener once a frame comes from the game's own window.
- *
- * It lifts itself after TIMEOUT_MS regardless: a Wine error dialog or crash window must not stay hidden
- * behind it with no way to see it.
+ * Covers the X screen from launch until the game has something to show, so the Wine desktop, the injector's
+ * console, the helper processes starting up and the game's own black frames are never on screen. StartupWatch
+ * sets the status line and lifts it.
  */
 final class LoadingScreen extends FrameLayout {
-    private static final long TIMEOUT_MS = 3 * 60 * 1000;
     private static final long FADE_MS = 300;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final TextView status;
     private volatile boolean dismissed;
 
     LoadingScreen(Context context) {
@@ -51,14 +49,22 @@ final class LoadingScreen extends FrameLayout {
         spinnerParams.topMargin = PerfHud.dp(context, 8);
         column.addView(spinner, spinnerParams);
 
+        status = new TextView(context);
+        status.setTextColor(0xB3FFFFFF);
+        status.setTextSize(14);
+        status.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        statusParams.topMargin = PerfHud.dp(context, 16);
+        column.addView(status, statusParams);
+
         addView(column, new FrameLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-
-        ui.postDelayed(this::dismiss, TIMEOUT_MS);
     }
 
-    boolean isDismissed() {
-        return dismissed;
+    /** Any thread. */
+    void setStatus(String text) {
+        if (!dismissed) ui.post(() -> status.setText(text));
     }
 
     /** Fades out and gets out of the way for good. Any thread; only the first call does anything. */

@@ -45,6 +45,13 @@ final class UiText {
         add("exit_game", "Exit game", "Quitter le jeu", "Spiel beenden", "ゲームを終了");
         add("exit_confirm", "Tap again to exit", "Touchez encore pour quitter", "Zum Beenden erneut tippen", "もう一度タップで終了");
 
+        // Loading screen
+        add("starting_wine", "Starting Wine", "Démarrage de Wine", "Wine wird gestartet", "Wineを起動中");
+        add("starting_game", "Starting the game", "Démarrage du jeu", "Spiel wird gestartet", "ゲームを起動中");
+        add("loading_dalamud", "Loading Dalamud", "Chargement de Dalamud", "Dalamud wird geladen", "Dalamudを読み込み中");
+        add("compiling_shaders", "Compiling shaders", "Compilation des shaders", "Shader werden kompiliert", "シェーダーをコンパイル中");
+        add("loading_game_data", "Loading game data", "Chargement des données du jeu", "Spieldaten werden geladen", "ゲームデータを読み込み中");
+
         // Setting values
         add("on", "On", "Activé", "An", "オン");
         add("off", "Off", "Désactivé", "Aus", "オフ");

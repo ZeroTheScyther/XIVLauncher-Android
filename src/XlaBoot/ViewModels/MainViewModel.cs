@@ -478,6 +478,7 @@ public partial class MainViewModel : ViewModelBase
             AppLog.Note($"Starting the game at {screen.Width}x{screen.Height}"
                         + $", Dalamud {(dalamudEnabled ? safeMode ? "on (safe mode)" : "on" : "off")}"
                         + $", driver {GraphicsDrivers.Selected(GraphicsDrivers.All()).Label}");
+            AppLog.Note(await Task.Run(() => ShaderCacheSummary(FilesDir)));
 
             // Always borderless (GameSettingsPreset.ForceFullScreen). FFXIV.cfg only exists after the game's first
             // run; until then the game picks its own mode. Never worth failing a launch over.
@@ -956,6 +957,28 @@ public partial class MainViewModel : ViewModelBase
         catch (Exception ex)
         {
             Console.WriteLine($"XlaLauncher: could not point {drive} at {target} ({ex.GetType().Name})");
+        }
+    }
+
+    /// <summary>
+    /// What earlier launches left in the shader cache (one folder per driver, see run-wine.sh). A size that does not
+    /// grow from one launch to the next means the cache is not being kept.
+    /// </summary>
+    private static string ShaderCacheSummary(string filesDir)
+    {
+        try
+        {
+            var root = new DirectoryInfo(Path.Combine(filesDir, ".cache", "mesa"));
+            var sizes = !root.Exists ? [] : root.GetDirectories()
+                .Select(d => (d.Name, Bytes: d.EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length)))
+                .Where(d => d.Bytes > 0)
+                .Select(d => $"{d.Name} {d.Bytes / 1048576.0:F1} MB")
+                .ToArray();
+            return "Shader cache: " + (sizes.Length > 0 ? string.Join(", ", sizes) : "empty");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return $"Shader cache: unreadable ({ex.GetType().Name})";
         }
     }
 
