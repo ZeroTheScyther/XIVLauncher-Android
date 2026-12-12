@@ -138,7 +138,7 @@ public partial class LogsViewModel : ViewModelBase
             stream.Seek(start, SeekOrigin.Begin);
             var buffer = new byte[length - start];
             stream.ReadExactly(buffer);
-            var text = Encoding.UTF8.GetString(buffer);
+            var text = Encoding.UTF8.GetString(LogRedactor.Redact(buffer));
             if (start > 0 && text.IndexOf('\n') is var cut and >= 0)
                 text = text[(cut + 1)..]; // drop the partial first line
             Text = text.Length > 0 ? text : Strings.Logs_Empty;

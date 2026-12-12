@@ -9,7 +9,7 @@ namespace XlaBoot;
 /// The Logs page's export: one zip of everything useful for a bug report - Dalamud's logs folder, Wine's and the X
 /// server's logs, the per-second performance samples (perf.csv, the session heartbeat), the launch settings (xla-settings.sh holds no credentials), the game's own FFXIV.cfg and a short info header.
 /// Logs may still be open for writing, so each is read with full sharing; a file that can't be read is noted in
-/// info.txt instead of failing the whole export.
+/// info.txt instead of failing the whole export. The game session token is masked on the way in (LogRedactor).
 /// </summary>
 public static class LogExport
 {
@@ -46,7 +46,7 @@ public static class LogExport
                     var entry = zip.CreateEntry(name, CompressionLevel.Optimal);
                     entry.LastWriteTime = File.GetLastWriteTime(source);
                     using var output = entry.Open();
-                    input.CopyTo(output);
+                    LogRedactor.Copy(input, output);
                     count++;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
