@@ -246,6 +246,14 @@ void VulkanRendererContext::createSwapchain() {
     VkSurfaceCapabilitiesKHR caps;
     vk_.GetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice,surface,&caps);
     swapchainExt=(caps.currentExtent.width!=0xFFFFFFFF)?caps.currentExtent:VkExtent2D{(uint32_t)surfaceWidth,(uint32_t)surfaceHeight};
+    // currentExtent can still be the old orientation right after a rotation: Android refreshes it on connect or when
+    // a frame is queued. The size surfaceChanged gave us is never stale, so it wins within the allowed range.
+    if (surfaceSizeKnown&&surfaceWidth>0&&surfaceHeight>0) {
+        swapchainExt.width=std::clamp((uint32_t)surfaceWidth,caps.minImageExtent.width,caps.maxImageExtent.width);
+        swapchainExt.height=std::clamp((uint32_t)surfaceHeight,caps.minImageExtent.height,caps.maxImageExtent.height);
+    }
+    swapchainSizes.store(((int64_t)(swapchainExt.width&0xFFFF)<<48)|((int64_t)(swapchainExt.height&0xFFFF)<<32)
+        |((int64_t)(caps.currentExtent.width&0xFFFF)<<16)|(int64_t)(caps.currentExtent.height&0xFFFF));
     uint32_t fmtN=0; vk_.GetPhysicalDeviceSurfaceFormatsKHR(physicalDevice,surface,&fmtN,nullptr);
     std::vector<VkSurfaceFormatKHR> fmts(fmtN); vk_.GetPhysicalDeviceSurfaceFormatsKHR(physicalDevice,surface,&fmtN,fmts.data());
     swapchainFmt = VK_FORMAT_R8G8B8A8_UNORM;
@@ -1148,7 +1156,7 @@ ok=true;}catch(...){}
 void VulkanRendererContext::onSurfaceResized(int w, int h) {
     std::lock_guard<std::mutex> lk(renderMutex);
     if (w==0||h==0) return;
-    surfaceWidth=w; surfaceHeight=h; fbResized.store(true); dirtyCV.notify_one();
+    surfaceWidth=w; surfaceHeight=h; surfaceSizeKnown=true; fbResized.store(true); dirtyCV.notify_one();
 }
 
 void VulkanRendererContext::detachSurface() {

@@ -144,7 +144,7 @@ public partial class MainViewModel : ViewModelBase
     private void ToggleShowPassword() => ShowPassword = !ShowPassword;
 
     /// <summary>
-    /// Set by MainActivity from the "xla_autorun" intent extra (debug): run files/wine-cmd once the UI
+    /// Set by MainActivity from the "xla_autorun" intent extra (debug): start Wine without the game once the UI
     /// is up, so adb-driven tests need neither uiautomator nor a tap.
     /// </summary>
     public static bool AutoRunWineTest;
@@ -982,9 +982,13 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Debug path (xla_autorun intent extra only): launch whatever files/wine-cmd currently holds.</summary>
+    /// <summary>
+    /// Debug path (xla_autorun intent extra only): starts Wine with run-wine.sh's default target, never the game.
+    /// files/wine-cmd still holds the last game launch, old session token included, so it goes first.
+    /// </summary>
     private void RunWineTest()
     {
+        File.Delete(FilesDir + "/wine-cmd");
         Greeting = "starting X server...";
         var (width, height) = GameResolution();
         StartXServerAndWine(width, height);

@@ -73,6 +73,14 @@ internal static class XServerHost
         JNIEnv.CallStaticVoidMethod(Class, id, new JValue(context));
     }
 
+    /// <summary>Every setting, one "key=value" per line, for the log export.</summary>
+    public static string DescribeSettings(Context context)
+    {
+        var id = Method("describeSettings", "(Landroid/content/Context;)Ljava/lang/String;");
+        var handle = JNIEnv.CallStaticObjectMethod(Class, id, new JValue(context));
+        return JNIEnv.GetString(handle, JniHandleOwnership.TransferLocalRef) ?? "";
+    }
+
     /// <summary>Presses (<paramref name="down"/>) or releases one X key by its XKeycode name, e.g. "KEY_ESC".</summary>
     public static void InjectKey(string xKeycodeName, bool down)
     {

@@ -164,6 +164,44 @@ final class XlaSettings {
         return "'" + value.replace("'", "'\\''") + "'";
     }
 
+    /**
+     * Every setting as it takes effect, one "key=value" per line, for launcher.log and the log export. A new
+     * setting belongs in here too. Listed by name on purpose: the store also holds things that must not end up in
+     * a bug report (steam_login_id).
+     */
+    String describe() {
+        return "renderer=" + text("renderer", "VULKAN")
+                + "\nresolution=" + text("resolution", DEFAULT_RESOLUTION)
+                + "\nfps_cap=" + choice("fps_cap_hz", FPS_CAPS)
+                + "\nupscaler=" + getUpscaler()
+                + "\nscreen_fit=" + getScreenFit()
+                + "\npresent_mode=" + text("present_mode", "MAILBOX")
+                + "\nbcn_emulation=" + text("bcn_emulation", "AUTO")
+                + "\nshader_cache=" + text("shader_cache", "ON")
+                + "\ndxvk_async=" + text("dxvk_async", "ON")
+                + "\nframe_generation=" + (losslessDll.isFile() ? text("lsfg_enabled", "OFF") : "OFF (no Lossless.dll)")
+                + "\nlsfg_flow_scale=" + text("lsfg_flow_scale", "0.80")
+                + "\nlsfg_performance=" + text("lsfg_performance", "ON")
+                + "\nfex_preset=" + text("fex_preset", DEFAULT_FEX_PRESET)
+                + "\nfex_multiblock=" + text("fex_multiblock", "ON")
+                + "\nfex_diskcache=" + text("fex_diskcache", "ON")
+                + "\nesync=" + text("esync", "ON")
+                + "\nwine_log=" + text("wine_log", "OFF")
+                + "\ndalamud=" + text("dalamud_enabled", "OFF")
+                + "\ndalamud_branch=" + text("dalamud_branch", "release")
+                + "\nhelper_plugin=" + text("helper_plugin", "ON")
+                + "\ngame_language=" + text("game_language", "English")
+                + "\nlauncher_language=" + text("launcher_language", "system")
+                + "\nhud=" + (isHudVisible() ? "ON" : "OFF")
+                + "\ntouch_controls=" + getTouchControls()
+                + "\ntouch_mode=" + getTouchMode()
+                + "\nstick_mode=" + getStickMode()
+                + "\ndead_zone=" + getDeadZonePercent()
+                + "\npad_layout=" + (getPadLayout().isEmpty() ? "stock" : "custom")
+                + "\nkeyboard_button=" + (isKeyboardButtonVisible() ? "ON" : "OFF")
+                + "\nkeyboard_auto_open=" + (isKeyboardAutoOpen() ? "ON" : "OFF");
+    }
+
     void writeLaunchFile() {
         // WINEDEBUG channels. -all is silent; the other two are for diagnosing a device that will
         // not start the game at all, which is the whole point of exposing this in the launcher.

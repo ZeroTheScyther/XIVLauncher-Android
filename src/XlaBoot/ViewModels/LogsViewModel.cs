@@ -97,7 +97,8 @@ public partial class LogsViewModel : ViewModelBase
                        + $"Dalamud: {AppHost.Get("dalamud_enabled", "OFF")}\n"
                        + $"Exported {DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}\n"
                        + $"Game folder: {MainViewModel.GamePath}\n"
-                       + (ProcessExits.Newest() is { Length: > 0 } exit ? $"Last exit: {exit}\n" : "");
+                       + (ProcessExits.Newest() is { Length: > 0 } exit ? $"Last exit: {exit}\n" : "")
+                       + (AppHost.DescribeSettings is { } describe ? $"\nSettings\n{describe()}\n" : "");
             var count = await System.Threading.Tasks.Task.Run(() => LogExport.Create(AppHost.FilesDir, zip, info));
             if (count == 0)
             {

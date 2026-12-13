@@ -95,6 +95,7 @@ public class MainActivity : AvaloniaMainActivity<App>
         // "System default" for the launcher language: Java's locale is the phone's, whatever .NET's culture says.
         XlaBoot.Localization.Loc.SystemLanguage = Java.Util.Locale.Default.Language;
         AppHost.FlushSettings = () => XServerHost.SyncSettings(this);
+        AppHost.DescribeSettings = () => XServerHost.DescribeSettings(this);
         AppHost.PickFolder = PickFolder;
         AppHost.PickFile = PickArchive;
         AppHost.SaveFileAs = SaveFileAs;

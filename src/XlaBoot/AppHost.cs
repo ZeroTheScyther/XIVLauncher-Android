@@ -98,6 +98,9 @@ public static class AppHost
     /// </summary>
     public static Action? FlushSettings;
 
+    /// <summary>Every setting as it takes effect, one "key=value" per line, for the log export.</summary>
+    public static Func<string>? DescribeSettings;
+
     /// <summary>Android's folder picker. Resolves to a filesystem path, or null if cancelled.</summary>
     public static Func<Task<string?>>? PickFolder;
 

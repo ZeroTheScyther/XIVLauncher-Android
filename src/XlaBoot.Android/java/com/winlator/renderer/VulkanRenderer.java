@@ -148,6 +148,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     private native long nativeInit(Surface surface, int screenWidth, int screenHeight, String driverPath, String libraryName, String nativeLibDir);
     private native void nativeResize(long handle, int width, int height);
     private native void nativeDestroy(long handle);
+    private native long nativeGetSwapchainSizes(long handle);
     private native void nativeUpdateWindowContent(long handle, long id, java.nio.ByteBuffer pixels,
         short width, short height, short stride, int x, int y);
     private native void nativeUpdateWindowContentAHB(long handle, long id, long ahbPtr,
@@ -293,6 +294,15 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
         if (nativeHandle == 0 || surfaceWidth <= 0 || surfaceHeight <= 0) return;
         nativeResize(nativeHandle, surfaceWidth, surfaceHeight);
         updateTransform();
+    }
+
+    /** Swapchain size and the surface size the driver reported when it was made, for the log. */
+    public String describeSwapchain() {
+        long s;
+        synchronized (lock) { s = nativeHandle != 0 ? nativeGetSwapchainSizes(nativeHandle) : 0; }
+        if (s == 0) return "none";
+        return ((s >>> 48) & 0xFFFF) + "x" + ((s >>> 32) & 0xFFFF)
+                + " (driver said " + ((s >>> 16) & 0xFFFF) + "x" + (s & 0xFFFF) + ")";
     }
 
     public void onSurfaceChanged(int width, int height) {

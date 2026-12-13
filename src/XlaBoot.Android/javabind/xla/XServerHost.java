@@ -99,6 +99,8 @@ public final class XServerHost {
         updateMouseCapture();
     }
 
+    private static String loggedSettings = "";
+
     private XServerHost() {}
 
     /** Builds the X server, its renderer view and the overlay on top. Call from the UI thread. */
@@ -179,6 +181,7 @@ public final class XServerHost {
             w.onGameFrame(frame);
             if (pointerUnpinned) return;
             pointerUnpinned = true;
+            note("Game picture: " + frame.width + "x" + frame.height);
             // Until the X pointer moves inside the game window once, the Windows cursor stays pinned at (0,0)
             // and ignores winhandler's relative moves, so the cursor sits unseen in the corner until the first
             // tap. Doing the move half of that tap here (no click) unpins it.
@@ -194,7 +197,10 @@ public final class XServerHost {
             @Override public void applyDisplaySettings() { XServerHost.applyDisplaySettings(); }
             @Override public void applyInputSettings() { XServerHost.applyInputSettings(); }
             @Override public void editTouchControls() { XServerHost.editTouchControls(); }
-            @Override public void menuClosed() { hideSystemBars(); }
+            @Override public void menuClosed() {
+                hideSystemBars();
+                logSettings();
+            }
             @Override public void exitGame() { XServerHost.exitGame(context); }
         });
 
@@ -231,6 +237,19 @@ public final class XServerHost {
 
         applyInputSettings();
         hideSystemBars();
+
+        loggedSettings = "";
+        logSettings();
+        // The renderer rebuilds its swapchain a moment after the surface changes, so look once it has settled.
+        ((android.view.SurfaceView) view).getHolder().addCallback(new android.view.SurfaceHolder.Callback() {
+            @Override public void surfaceCreated(android.view.SurfaceHolder holder) {}
+            @Override public void surfaceDestroyed(android.view.SurfaceHolder holder) {}
+            @Override public void surfaceChanged(android.view.SurfaceHolder holder, int format, int w, int h) {
+                VulkanRenderer r = vulkanRenderer;
+                root.postDelayed(() -> note("Screen: " + w + "x" + h
+                        + (r != null ? ", Vulkan, swapchain " + r.describeSwapchain() : ", OpenGL")), 2000);
+            }
+        });
 
         inputManager = (android.hardware.input.InputManager) context.getSystemService(Context.INPUT_SERVICE);
         if (inputManager != null)
@@ -434,6 +453,22 @@ public final class XServerHost {
                 + " sources=0x" + Integer.toHexString(device.getSources())
                 + " sticks=" + hasSticks(device)
                 + " mouse=" + isExternalMouse(device);
+        note(line);
+    }
+
+    /** The settings in force at launch, then only what the in-game menu changed. */
+    private static void logSettings() {
+        if (settings == null) return;
+        String now = settings.describe();
+        java.util.List<String> lines = new java.util.ArrayList<>(java.util.Arrays.asList(now.split("\n")));
+        boolean first = loggedSettings.isEmpty();
+        lines.removeAll(java.util.Arrays.asList(loggedSettings.split("\n")));
+        loggedSettings = now;
+        if (!lines.isEmpty()) note((first ? "Settings: " : "Settings changed: ") + String.join(", ", lines));
+    }
+
+    /** One line in launcher.log and logcat. */
+    private static void note(String line) {
         Log.i(TAG, line);
         try (java.io.FileWriter w = new java.io.FileWriter(new File(appContext.getFilesDir(), "launcher.log"), true)) {
             w.write(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date())
@@ -540,6 +575,12 @@ public final class XServerHost {
         XlaSettings s = settings;
         if (s != null) s.writeLaunchFile();
         else settings = new XlaSettings(context); // its constructor writes the file
+    }
+
+    /** Every setting, one "key=value" per line, for the log export. */
+    public static String describeSettings(Context context) {
+        if (settings == null) settings = new XlaSettings(context);
+        return settings.describe();
     }
 
     /** Absolute path of the X11 socket, for sanity-checking from the caller. */

@@ -5,7 +5,7 @@ project(xla_vulkan_renderer C CXX)
 # compositor shader can carry extra upscalers (Snapdragon GSR). libadrenotools is GameNative's pinned fork
 # (Pipetto-crypto/libadrenotools @ 8483dfd), linked statically like GameNative's prebuilt.
 # Build with scripts/build-native.sh.
-set(ADRENOTOOLS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../sources/libadrenotools-gn" CACHE PATH "libadrenotools checkout")
+set(ADRENOTOOLS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../sources/libadrenotools-gn" CACHE PATH "libadrenotools checkout")
 add_subdirectory(${ADRENOTOOLS_DIR} adrenotools EXCLUDE_FROM_ALL)
 
 find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)

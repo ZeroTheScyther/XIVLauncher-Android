@@ -88,3 +88,8 @@
 - You can now save several accounts and switch between them on the login page.
 - Removing the account from the saved list also removes the paired steam account.
 - Updated the mouse detection code.
+
+## 0.3.7-alpha
+
+- Fixed the game looking blurry when launched while holding the phone upright.
+- Exported logs now include all launcher and in-game menu settings.

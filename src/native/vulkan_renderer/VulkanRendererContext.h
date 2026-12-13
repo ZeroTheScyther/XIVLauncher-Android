@@ -135,6 +135,8 @@ public:
     ~VulkanRendererContext();
 
     void onSurfaceResized(int width, int height);
+    // 16 bits each, high to low: swapchain width, height, then the size the driver reported for the surface.
+    int64_t swapchainSizesPacked() const { return swapchainSizes.load(); }
     void setTransform(float ox, float oy, float sx, float sy);
     void updatePointerPosition(short x, short y);
     void updateWindowContent(int64_t id, void* pixels, short w, short h, short stride, int x, int y);
@@ -212,6 +214,8 @@ private:
 
     ANativeWindow* window;
     int surfaceWidth, surfaceHeight, containerWidth, containerHeight;
+    bool surfaceSizeKnown = false; // surfaceWidth/Height came from surfaceChanged, not the constructor
+    std::atomic<int64_t> swapchainSizes{0};
     void* adrenotoolsHandle = nullptr;
     int filterMode = 0;
     bool swapRB = false;
