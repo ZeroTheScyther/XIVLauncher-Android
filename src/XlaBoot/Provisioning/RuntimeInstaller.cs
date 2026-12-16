@@ -44,8 +44,9 @@ public static class RuntimeInstaller
     /// 3: Mr_Purple's Turnip T30 beside Gen8 V30 in vkextra, the Adreno 84x default (BestConfig).
     /// 4: dxvkec, the ARM64EC DXVK build, installed as a DXVK import and selected by default.
     /// 5: Wine with wine-patches/0003, which never parks a suspended thread inside FEX (startup freeze).
+    /// 6: Wine with wine-patches/0004, which skips the case-insensitive directory scan on shared storage.
     /// </summary>
-    public const int RequiredRuntimeVersion = 5;
+    public const int RequiredRuntimeVersion = 6;
 
     /// <summary>
     /// The DXVK and FEXCore builds the runtime ships (scripts/bundle-runtime.sh: the overlay's DXVK
