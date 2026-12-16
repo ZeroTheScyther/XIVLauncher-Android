@@ -75,8 +75,10 @@ public class MainActivity : AvaloniaMainActivity<App>
         XlaBoot.ViewModels.MainViewModel.SaveLosslessSteam = SaveLosslessSteam;
 #if DEBUG
         // adb test hooks (am start --ez xla_autorun|xla_autologin true). Release builds ignore intent extras.
-        XlaBoot.ViewModels.MainViewModel.AutoRunWineTest = Intent?.GetBooleanExtra("xla_autorun", false) ?? false;
-        XlaBoot.ViewModels.MainViewModel.AutoLogin = Intent?.GetBooleanExtra("xla_autologin", false) ?? false;
+        // Reopening from recents re-delivers the original intent; only a fresh launch may trigger the hooks.
+        var fromHistory = Intent != null && (Intent.Flags & global::Android.Content.ActivityFlags.LaunchedFromHistory) != 0;
+        XlaBoot.ViewModels.MainViewModel.AutoRunWineTest = !fromHistory && (Intent?.GetBooleanExtra("xla_autorun", false) ?? false);
+        XlaBoot.ViewModels.MainViewModel.AutoLogin = !fromHistory && (Intent?.GetBooleanExtra("xla_autologin", false) ?? false);
         // Checks the Steam client library on the device itself (no account needed); see SteamProbe.
         if (Intent?.GetBooleanExtra("xla_steamprobe", false) ?? false)
             _ = XlaBoot.Steam.SteamProbe.RunAsync();
