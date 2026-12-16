@@ -12,7 +12,7 @@ using XlaBoot;
 namespace XlaBoot.Android;
 
 [Activity(
-    Label = "XIVLauncher",
+    Label = "@string/app_name",
     Theme = "@style/MyTheme.NoActionBar",
     Icon = "@mipmap/appicon",
     RoundIcon = "@mipmap/appicon_round",

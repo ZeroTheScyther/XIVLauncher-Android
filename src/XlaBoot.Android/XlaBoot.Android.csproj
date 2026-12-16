@@ -18,6 +18,28 @@
     <JavacTargetVersion>17</JavacTargetVersion>
   </PropertyGroup>
 
+  <!-- Test builds (versionName with -unstable, or -p:XlaChannel=unstable) install as a separate app with a red icon,
+       so testers keep the stable app beside them. Unstable/Resources replaces the matching files in Resources. -->
+  <PropertyGroup>
+    <XlaChannel Condition="'$(XlaChannel)' == '' And $(ApplicationDisplayVersion.Contains('-unstable'))">unstable</XlaChannel>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(XlaChannel)' == 'unstable'">
+    <ApplicationId>uk.aetherworks.xivlauncher.unstable</ApplicationId>
+    <!-- Own build folders: the Android build's incremental caches do not notice an ApplicationId or resource swap,
+         so sharing obj/ with stable builds packs one channel's id and icon into the other's APK. -->
+    <IntermediateOutputPath>obj\$(Configuration)-unstable\</IntermediateOutputPath>
+    <OutputPath>bin\$(Configuration)-unstable\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(XlaChannel)' == 'unstable'">
+    <AndroidResource Remove="Resources\mipmap-*\appicon*.png" />
+    <AndroidResource Remove="Resources\values\colors.xml" />
+    <AndroidResource Remove="Resources\values\strings.xml" />
+    <AndroidResource Include="Unstable\Resources\**\*" Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="Unstable\**" />
+  </ItemGroup>
+
   <!-- Release: not debuggable (the SDK's default), signed with the release key when XLA_KEYSTORE points at it.
        Passwords are read from the environment by the signing tool itself (env:), never put on a command line.
        Trimming stays off: System.Text.Json and Newtonsoft (XIVLauncher.Common) use reflection and the Java side
@@ -41,10 +63,12 @@
     <AndroidSigningKeyPass>env:XLA_KEY_PASSWORD</AndroidSigningKeyPass>
   </PropertyGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(XlaChannel)' != 'unstable'">
     <AndroidResource Include="Icon.png">
       <Link>Resources\drawable\Icon.png</Link>
     </AndroidResource>
+  </ItemGroup>
+  <ItemGroup>
     <!-- The launch script is installed by PrefixSetup, not downloaded: it and the app's XLA_* settings
          contract have to move together. Linked rather than copied so runtime/run-wine.sh stays the one
          source of truth. -->

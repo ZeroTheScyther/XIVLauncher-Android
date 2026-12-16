@@ -3,6 +3,7 @@
 #
 #   scripts/build.sh                 Debug build, installed with adb
 #   XLA_CONFIG=Release scripts/build.sh
+#   XLA_CHANNEL=unstable scripts/build.sh   separate test app (own package id, red icon)
 #
 # Needs the .NET 10 SDK with the android workload, the Android SDK, and XIVLauncher.Common fetched by
 # scripts/fetch-deps.sh. Set ANDROID_SDK_ROOT if the SDK isn't in ~/Android/Sdk.
@@ -17,6 +18,8 @@ P="$(cd "$(dirname "$0")/.." && pwd)"
 SDK="${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}"
 ADB="$(command -v adb || echo "$SDK/platform-tools/adb")"
 PKG="uk.aetherworks.xivlauncher"
+CHANNEL="${XLA_CHANNEL:-}"
+[[ "$CHANNEL" == unstable ]] && PKG="$PKG.unstable"
 PROJ="$P/src/XlaBoot.Android/XlaBoot.Android.csproj"
 CFG="${XLA_CONFIG:-Debug}"
 
@@ -28,9 +31,10 @@ dotnet build "$PROJ" -c "$CFG" \
     -p:EmbedAssembliesIntoApk=true \
     -p:AndroidUseSharedRuntime=false \
     -p:AndroidPackageFormat=apk \
+    ${CHANNEL:+-p:XlaChannel="$CHANNEL"} \
     | tail -5
 
-APK=$(find "$P/src/XlaBoot.Android/bin/$CFG" -name "$PKG-Signed.apk" | head -1)
+APK=$(find "$P/src/XlaBoot.Android/bin/$CFG${CHANNEL:+-$CHANNEL}" -name "$PKG-Signed.apk" | head -1)
 [[ -n "$APK" ]] || { echo "APK not found"; exit 1; }
 echo "==> installing $APK"
 # --no-incremental: on Android 11+ adb defaults to an incremental (streamed) install. If the connection drops

@@ -1,8 +1,9 @@
 name: Release
 
-# Push a tag like v0.1.0 or v0.1.0-alpha.1 to build a signed APK and publish it.
-# Every release is published as the latest, alphas included: the app's update check reads
-# releases/latest, which skips pre-releases.
+# Push a tag like v0.1.0 or v0.1.0-alpha.1 to build a signed APK and publish it as the latest release.
+# The app's update check reads releases/latest, which skips pre-releases.
+# Test builds are tagged v0.1.0-unstable.1: a separate app (own package id, red icon) published as a pre-release,
+# which only unstable builds are offered.
 on:
   push:
     tags: ['v*']
@@ -42,6 +43,10 @@ jobs:
           dotnet build src/XlaBoot.Android/XlaBoot.Android.csproj -t:InstallAndroidDependencies \
             -f net10.0-android -p:AndroidSdkDirectory="$ANDROID_SDK_ROOT" -p:AcceptAndroidSDKLicenses=True
 
+      - name: Pick the APK name
+        run: |
+          if [[ "$GITHUB_REF_NAME" == *-unstable* ]]; then echo "APK_NAME=XIVLauncher-Unstable.apk"; else echo "APK_NAME=XIVLauncher.apk"; fi >> "$GITHUB_ENV"
+
       - name: Build the signed APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -64,19 +69,19 @@ jobs:
           APK=$(find "$RUNNER_TEMP/out" -name '*-Signed.apk' | head -1)
           test -n "$APK"
           mkdir -p release
-          cp "$APK" release/XIVLauncher.apk
+          cp "$APK" "release/$APK_NAME"
 
       - name: Write app-version.json
         run: |
           TAG="${GITHUB_REF_NAME}"
           AAPT2=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 | sort -V | tail -1)
-          BADGING=$("$AAPT2" dump badging release/XIVLauncher.apk | grep -m1 '^package:')
+          BADGING=$("$AAPT2" dump badging "release/$APK_NAME" | grep -m1 '^package:')
           CODE=$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<<"$BADGING")
           NAME=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<<"$BADGING")
-          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/XIVLauncher.apk"
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${APK_NAME}"
           printf '{\n  "versionCode": %s,\n  "versionName": "%s",\n  "url": "%s"\n}\n' "$CODE" "$NAME" "$URL" > release/app-version.json
           cat release/app-version.json
-          (cd release && sha256sum XIVLauncher.apk > XIVLauncher.apk.sha256)
+          (cd release && sha256sum "$APK_NAME" > "$APK_NAME.sha256")
 
       - name: Publish the release
         env:
@@ -90,8 +95,14 @@ jobs:
           >
           > Official APKs are signed with certificate SHA-256 `ec57f9d5961252b5c09b973c6cd746ba126f1165179b9ee9be4cad419851d943`.
           NOTES
+          if [[ "$TAG" == *-unstable* ]]; then
+            FLAGS=(--prerelease --latest=false)
+            printf '\n> [!WARNING]\n> Test build. Expect bugs.\n' >> notes.md
+          else
+            FLAGS=(--latest)
+          fi
           # The section of CHANGELOG.md headed with this version, if there is one.
           CHANGES=$(awk -v h="## ${TAG#v}" '$0 == h {on=1; next} /^## / {on=0} on && NF' CHANGELOG.md)
           if [ -n "$CHANGES" ]; then printf '\n## Changes\n\n%s\n' "$CHANGES" >> notes.md; fi
-          gh release create "$TAG" release/XIVLauncher.apk release/app-version.json release/XIVLauncher.apk.sha256 \
-            --title "XIVLauncher Android ${TAG#v}" --notes-file notes.md --generate-notes --latest
+          gh release create "$TAG" "release/$APK_NAME" release/app-version.json "release/$APK_NAME.sha256" \
+            --title "XIVLauncher Android ${TAG#v}" --notes-file notes.md --generate-notes "${FLAGS[@]}"

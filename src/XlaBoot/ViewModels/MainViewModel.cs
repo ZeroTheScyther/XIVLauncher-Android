@@ -101,7 +101,7 @@ public partial class MainViewModel : ViewModelBase
         _updateChecked = true;
         _ = Task.Run(async () =>
         {
-            var release = await AppUpdate.CheckAsync(AppHost.VersionCode, UpdateHttp, default);
+            var release = await AppUpdate.CheckAsync(AppHost.VersionCode, AppHost.VersionName, UpdateHttp, default);
             if (release != null)
                 Dispatcher.UIThread.Post(() => AvailableUpdate = release);
         });
