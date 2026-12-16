@@ -1,0 +1,119 @@
+--- a/dlls/ntdll/unix/file.c
++++ b/dlls/ntdll/unix/file.c
+@@ -1349,6 +1349,92 @@
+ 
+ 
+ /***********************************************************************
++ *           fuse_dir_ignores_case
++ *
++ * Android's shared storage is a FUSE mount that ignores case but has no flag saying so. Find out once per
++ * device by looking up an existing entry with its case flipped. Anything unclear counts as case sensitive.
++ */
++static BOOLEAN fuse_dir_ignores_case( int root_fd, const char *dir_name )
++{
++#ifdef __linux__
++    static pthread_mutex_t cache_mutex = PTHREAD_MUTEX_INITIALIZER;
++    static struct { dev_t dev; BOOLEAN ignores_case; } cache[16];
++    static unsigned int cache_count;
++    BOOLEAN ret = FALSE, known = FALSE;
++    struct stat dir_st, st, flipped_st;
++    struct statfs stfs;
++    struct dirent *de;
++    unsigned int i;
++    DIR *dir;
++    int fd;
++
++    if (fstatat( root_fd, dir_name, &dir_st, 0 )) return FALSE;
++
++    mutex_lock( &cache_mutex );
++    for (i = 0; i < cache_count; i++)
++    {
++        if (cache[i].dev != dir_st.st_dev) continue;
++        ret = cache[i].ignores_case;
++        known = TRUE;
++        break;
++    }
++    mutex_unlock( &cache_mutex );
++    if (known) return ret;
++
++    if ((fd = openat( root_fd, dir_name, O_RDONLY | O_DIRECTORY | O_NONBLOCK | O_CLOEXEC )) == -1) return FALSE;
++    if (fstatfs( fd, &stfs ) || stfs.f_type != 0x65735546 /* FUSE_SUPER_MAGIC */)
++    {
++        close( fd );
++        return FALSE;
++    }
++    if (!(dir = fdopendir( fd )))
++    {
++        close( fd );
++        return FALSE;
++    }
++    while (!known && (de = readdir( dir )))
++    {
++        char flipped[sizeof(de->d_name)];
++        BOOLEAN has_letter = FALSE;
++
++        for (i = 0; de->d_name[i]; i++)
++        {
++            char c = de->d_name[i];
++            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
++            {
++                c ^= 0x20;
++                has_letter = TRUE;
++            }
++            flipped[i] = c;
++        }
++        flipped[i] = 0;
++        if (!has_letter || fstatat( fd, de->d_name, &st, AT_SYMLINK_NOFOLLOW )) continue;
++        ret = !fstatat( fd, flipped, &flipped_st, AT_SYMLINK_NOFOLLOW ) &&
++              st.st_dev == flipped_st.st_dev && st.st_ino == flipped_st.st_ino;
++        known = TRUE;
++    }
++    closedir( dir );
++
++    if (known)
++    {
++        mutex_lock( &cache_mutex );
++        for (i = 0; i < cache_count; i++) if (cache[i].dev == dir_st.st_dev) break;
++        if (i == cache_count && cache_count < ARRAY_SIZE(cache))
++        {
++            cache[i].dev = dir_st.st_dev;
++            cache[i].ignores_case = ret;
++            cache_count++;
++        }
++        mutex_unlock( &cache_mutex );
++    }
++    return ret;
++#else
++    return FALSE;
++#endif
++}
++
++
++/***********************************************************************
+  *           is_hidden_file
+  *
+  * Check if the specified file should be hidden based on its unix path and the show dot files option.
+@@ -3040,7 +3126,7 @@
+     DIR *dir;
+     struct dirent *de;
+     struct stat st;
+-    int fd, ret;
++    int i, fd, ret;
+ 
+     /* try a shortcut for this directory */
+ 
+@@ -3063,7 +3149,13 @@
+     is_name_8_dot_3 = is_name_8_dot_3 && length >= 8 && name[4] == '~';
+ #endif
+ 
+-    if (!is_name_8_dot_3 && !get_dir_case_sensitivity( root_fd, unix_name )) goto not_found;
++    if (!is_name_8_dot_3)
++    {
++        /* only for ASCII names: case rules for anything else differ between file systems */
++        for (i = 0; i < length; i++) if (name[i] >= 0x80) break;
++        if (i == length && fuse_dir_ignores_case( root_fd, unix_name )) goto not_found;
++        if (!get_dir_case_sensitivity( root_fd, unix_name )) goto not_found;
++    }
+ 
+     /* now look for it through the directory */
+ 
