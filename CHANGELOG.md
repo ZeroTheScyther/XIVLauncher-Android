@@ -95,3 +95,7 @@
 - Exported logs now include all launcher and in-game menu settings.
 - Loading screen now shows the actual state of the game launching.
 - Dalamud and plugins start much faster.
+
+## 0.3.8-alpha
+
+- Removed incompatible resolutions from the launcher.
