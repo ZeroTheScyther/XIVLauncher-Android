@@ -63,7 +63,23 @@ final class XlaSettings {
         prefs = context.getSharedPreferences("xla_settings", Context.MODE_PRIVATE);
         launchFile = new File(context.getFilesDir(), "xla-settings.sh");
         losslessDll = new File(context.getFilesDir(), "lsfg/Lossless.dll");
+        migrateResolution();
         writeLaunchFile();
+    }
+
+    /**
+     * FFXIV never makes its window smaller than 1024x720, so a smaller Wine desktop crops the game.
+     * The 540-line sizes were dropped for that reason; a stored one moves to its 720-line match.
+     */
+    private void migrateResolution() {
+        String to;
+        switch (text("resolution", DEFAULT_RESOLUTION)) {
+            case "1170x540": to = "1560x720"; break;
+            case "864x540": to = "1152x720"; break;
+            case "960x540": to = "1280x720"; break;
+            default: return;
+        }
+        prefs.edit().putString("resolution", to).apply();
     }
 
     // ---- In-game menu settings ---------------------------------------------------------------

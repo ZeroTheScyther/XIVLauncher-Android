@@ -299,10 +299,10 @@ public partial class SettingsViewModel : ViewModelBase
         CheckOverheat();
         Rows.Add(overheat);
         Rows.Add(Choice("resolution", Strings.Settings_Resolution,
-            new[] { "1280x720", "1560x720", "1170x540", "960x540", "1280x800", "1152x720", "864x540",
-                "1920x1080", "1920x1200" },
-            new[] { "1280x720", "1560x720 (19.5:9)", "1170x540 (19.5:9)", "960x540",
-                "1280x800 (16:10)", "1152x720 (16:10)", "864x540 (16:10)", "1920x1080", "1920x1200 (16:10)" },
+            // Nothing under 1024x720: FFXIV's window won't go smaller, so a smaller desktop crops it.
+            new[] { "1280x720", "1560x720", "1280x800", "1152x720", "1920x1080", "1920x1200" },
+            new[] { "1280x720", "1560x720 (19.5:9)", "1280x800 (16:10)", "1152x720 (16:10)", "1920x1080",
+                "1920x1200 (16:10)" },
             Strings.Settings_ResolutionDetail, CheckOverheat));
         Rows.Add(Choice("fps_cap_hz", Strings.Settings_FpsCap,
             new[] { "30", "40", "60", "120" }, new[] { "30 fps", "40 fps", "60 fps", "120 fps" }, "", CheckOverheat));

@@ -267,7 +267,7 @@ public partial class MainViewModel : ViewModelBase
                     continue;
                 var size = line[key.Length..].Split('x');
                 if (size.Length == 2 && int.TryParse(size[0], out var w) && int.TryParse(size[1], out var h)
-                    && w >= 640 && h >= 360)
+                    && w >= 1024 && h >= 720)
                     return (w, h);
             }
         }
